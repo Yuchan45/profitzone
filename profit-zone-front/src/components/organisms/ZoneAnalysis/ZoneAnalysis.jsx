@@ -34,6 +34,8 @@ const COMPETITION_MAX_RESULTS = 20
 const COMPETITION_ROWS = 5
 // Paradas que se listan en la tarjeta de accesibilidad (todas están en el mapa)
 const TRANSIT_ROWS = 6
+// Ancla del banner del nivel: los avisos "solo en el completo" llevan ahí
+const TIER_BANNER_ID = 'nivel-del-reporte'
 // Orden de los tipos de transporte en la tabla: los de más capacidad primero
 const TRANSIT_ORDER = ['subway', 'train', 'bus']
 const transitRank = (category) => {
@@ -48,6 +50,11 @@ const METHODS = {
   competition: {
     anchor: 'competencia',
     text: 'Contamos los locales del rubro que OpenStreetMap ubica en el radio y les sumamos los que solo aparecen en Google. Son directos los de la cocina que elegiste. La tabla trae hasta 20 locales de Google (los más populares) y los directos que solo están en OpenStreetMap, ordenados por rating ajustado por cantidad de reseñas: un 4,9 con pocas reseñas pesa menos que un 4,5 con miles.',
+  },
+  // Análisis básico: sin la consulta a Google
+  competitionBasic: {
+    anchor: 'competencia',
+    text: 'Contamos los locales del rubro que OpenStreetMap ubica en el radio. Son directos los de la cocina que elegiste. En el análisis básico la tabla trae solo locales de OpenStreetMap; el completo suma los de Google con su rating y sus reseñas.',
   },
   traffic: {
     anchor: 'afluencia',
@@ -200,7 +207,12 @@ const COMPETITION_FILTERS = [
 ]
 
 // Qué trae la tabla: con cocina elegida, sus locales en Google más los que solo están en OSM
-function competitionListNote(data, places) {
+function competitionListNote(data, places, googleLocked) {
+  if (googleLocked) {
+    return data.listMode === 'cuisine' && data.cuisineLabel
+      ? `Competidores de cocina ${data.cuisineLabel.toLowerCase()} que figuran en OpenStreetMap.`
+      : 'Locales del rubro en el radio que figuran en OpenStreetMap.'
+  }
   const fromOsm = places.filter((place) => place.source === 'osm').length
   const fromGoogle = places.length - fromOsm
   const google = `los ${fromGoogle} más populares según Google (devuelve hasta ${COMPETITION_MAX_RESULTS} por consulta)`
@@ -209,7 +221,35 @@ function competitionListNote(data, places) {
       ? `Competidores de cocina ${data.cuisineLabel.toLowerCase()}: ${google}`
       : `Locales del rubro en el radio: ${google}`
   const osm = fromOsm > 0 ? ` y ${fromOsm} más que figuran en OpenStreetMap, sin rating de Google` : ''
-  return `${intro}${osm}. Primero los más fuertes: rating ajustado por cantidad de reseñas.`
+  return `${intro}${osm}. Primero los más fuertes: rating ajustado por cantidad de reseñas. El pin muestra el local en el mapa; los que solo están en Google se abren en Google Maps.`
+}
+
+// Aviso de un dato que solo trae el análisis completo: el hueco no es un error del reporte.
+// Lleva al banner del nivel (TierBanner), donde se mejora el análisis.
+function CompleteOnlyNote({ title, children }) {
+  return (
+    <p className="zone-analysis-locked">
+      <Icon name="lock" size={16} />
+      <span>
+        <strong>{title}</strong> {children}{' '}
+        <a className="zone-analysis-locked-link" href={`#${TIER_BANNER_ID}`}>
+          Ver cómo pasar a completo
+        </a>
+      </span>
+    </p>
+  )
+}
+
+// Celda de un dato de Google en el básico: candado en vez de un "—" que parece vacío
+function LockedCell() {
+  return (
+    <td>
+      <span className="zone-analysis-locked-cell" title="Disponible en el análisis completo">
+        <Icon name="lock" size={12} />
+        <span className="zone-analysis-sr-only">Disponible en el análisis completo</span>
+      </span>
+    </td>
+  )
 }
 
 // Encabezado que ordena la tabla al tocarlo (otra vez: vuelve al orden "más fuertes")
@@ -250,13 +290,20 @@ function competitionBenchmark(benchmarks) {
   return <Benchmark summary={summary} percentile={main.percentile} detail={detail} />
 }
 
-function CompetitionCard({ report, live }) {
+/**
+ * Tarjeta de competencia. `mapPlaceIds` (Set de ids como texto): locales dibujados en el mapa;
+ * las filas con punto ahí ofrecen "ver en el mapa" (`onShowOnMap(osmId)`) y la del local
+ * marcado (`selectedId`) se resalta. Los que solo están en Google no se pueden dibujar.
+ */
+function CompetitionCard({ report, live, mapPlaceIds, selectedId, onShowOnMap }) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [sort, setSort] = useState('strength')
   const [filter, setFilter] = useState('all')
   const indicator = report.data?.indicators.competition
   const state = cardState(report, indicator)
   const data = indicator?.data
+  // El básico no consulta Google: sin rating ni reseñas (el reporte de ejemplo no trae nivel)
+  const googleLocked = report.data?.entitlements?.googleRatings === false
 
   const places = data?.places
   const filterCounts = useMemo(
@@ -306,10 +353,16 @@ function CompetitionCard({ report, live }) {
         .join(' ')}
       callout={data.callout}
       benchmark={competitionBenchmark(report.data.benchmarks)}
-      method={METHODS.competition}
-      source={`${data.source}${live ? ' · en vivo' : ''} · ${formatDate(data.queryDate)}`}
+      method={googleLocked ? METHODS.competitionBasic : METHODS.competition}
+      source={`${data.source}${live && !googleLocked ? ' · en vivo' : ''} · ${formatDate(data.queryDate)}`}
     >
-      <p className="zone-analysis-table-note">{competitionListNote(data, places)}</p>
+      {googleLocked && (
+        <CompleteOnlyNote title="Ratings y reseñas de Google: solo en el análisis completo.">
+          En el básico los locales salen de OpenStreetMap, que no tiene calificaciones. Con el completo
+          ves cuáles están mejor valorados y cuántas reseñas tienen.
+        </CompleteOnlyNote>
+      )}
+      <p className="zone-analysis-table-note">{competitionListNote(data, places, googleLocked)}</p>
       {showFilters && (
         <div className="zone-analysis-filters" role="group" aria-label="Filtrar competidores por tipo">
           {COMPETITION_FILTERS.map(({ key, label }) => (
@@ -325,21 +378,40 @@ function CompetitionCard({ report, live }) {
           <thead>
             <tr>
               <th scope="col">Local</th>
-              <SortableHeader sortKey="rating" activeSort={sort} onSort={setSort}>
-                Rating
-              </SortableHeader>
-              <SortableHeader sortKey="reviews" activeSort={sort} onSort={setSort}>
-                Reseñas
-              </SortableHeader>
+              {googleLocked ? (
+                <>
+                  <th scope="col">Rating</th>
+                  <th scope="col">Reseñas</th>
+                </>
+              ) : (
+                <>
+                  <SortableHeader sortKey="rating" activeSort={sort} onSort={setSort}>
+                    Rating
+                  </SortableHeader>
+                  <SortableHeader sortKey="reviews" activeSort={sort} onSort={setSort}>
+                    Reseñas
+                  </SortableHeader>
+                </>
+              )}
               <SortableHeader sortKey="distance" activeSort={sort} onSort={setSort}>
                 Dist.
               </SortableHeader>
               <th scope="col">Tipo</th>
+              <th scope="col" className="zone-analysis-col-map">
+                <span className="zone-analysis-sr-only">Mapa</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {visiblePlaces.map((place) => (
-              <tr key={place.id}>
+              <tr
+                key={place.id}
+                className={
+                  place.osmId != null && String(place.osmId) === String(selectedId)
+                    ? 'zone-analysis-row--selected'
+                    : undefined
+                }
+              >
                 {/* Nombres largos se cortan: el completo aparece al pasar el mouse.
                     Los locales reales llevan a su ficha de Google Maps (los del ejemplo son ficticios);
                     los que solo están en OSM, a una búsqueda por nombre */}
@@ -359,22 +431,60 @@ function CompetitionCard({ report, live }) {
                     </a>
                   )}
                 </th>
-                <td>
-                  {place.rating ? (
-                    formatNumber(place.rating)
-                  ) : (
-                    <span title={place.source === 'osm' ? 'Figura en OpenStreetMap, sin datos de Google' : 'Sin calificaciones'}>
-                      —
-                    </span>
-                  )}
-                </td>
-                <td>{place.userRatingCount ? formatNumber(place.userRatingCount) : '—'}</td>
+                {googleLocked ? (
+                  <>
+                    <LockedCell />
+                    <LockedCell />
+                  </>
+                ) : (
+                  <>
+                    <td>
+                      {place.rating ? (
+                        formatNumber(place.rating)
+                      ) : (
+                        <span title={place.source === 'osm' ? 'Figura en OpenStreetMap, sin datos de Google' : 'Sin calificaciones'}>
+                          —
+                        </span>
+                      )}
+                    </td>
+                    <td>{place.userRatingCount ? formatNumber(place.userRatingCount) : '—'}</td>
+                  </>
+                )}
                 <td>{place.distanceText}</td>
                 <td>
                   {place.type === 'Directa' ? (
                     <span className="zone-analysis-direct">Directa</span>
                   ) : (
                     place.type
+                  )}
+                </td>
+                <td className="zone-analysis-col-map">
+                  {place.osmId != null && mapPlaceIds?.has(String(place.osmId)) ? (
+                    <button
+                      type="button"
+                      className="zone-analysis-map-btn"
+                      onClick={() => onShowOnMap(place.osmId)}
+                      aria-label={`Ver ${place.name} en el mapa`}
+                      title="Ver en el mapa"
+                    >
+                      <Icon name="map-pin" size={14} />
+                    </button>
+                  ) : place.id.startsWith('sample-') ? (
+                    <span className="zone-analysis-map-missing" aria-hidden="true">
+                      —
+                    </span>
+                  ) : (
+                    // Solo en Google: sus términos no permiten dibujarlo en este mapa, se abre en Google Maps
+                    <a
+                      className="zone-analysis-map-btn zone-analysis-map-btn--external"
+                      href={googlePlaceUrl(place.name, place.source === 'osm' ? null : place.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Ver ${place.name} en Google Maps (se abre en otra pestaña)`}
+                      title="Solo figura en Google: ver en Google Maps"
+                    >
+                      <Icon name="external-link" size={14} />
+                    </a>
                   )}
                 </td>
               </tr>
@@ -615,6 +725,12 @@ function RentCard({ report, listings, selectedId, onShowOnMap }) {
       />
       {listings?.length > 0 && (
         <RentListings listings={listings} selectedId={selectedId} onShowOnMap={onShowOnMap} />
+      )}
+      {report.data.entitlements?.rentalListings === false && (
+        <CompleteOnlyNote title="Avisos de alquiler en el mapa: solo en el análisis completo.">
+          En el básico ves la mediana y el precio por m². Con el completo, cada aviso con su precio,
+          superficie y ubicación en el mapa.
+        </CompleteOnlyNote>
       )}
     </IndicatorCard>
   )
@@ -864,7 +980,7 @@ function ZoneAnalysis({
   point = null,
   categoryCode = null,
   subcategoryCode = null,
-  match = null,
+  match: matchProp = null,
   serviceMode = null,
   live = true,
 }) {
@@ -874,6 +990,9 @@ function ZoneAnalysis({
   const zoniContext = useMemo(() => buildReportContext(reportData), [reportData])
   useZoniContext(zoniContext)
   const analysis = reportData?.analysis
+  // El reporte trae su criterio de competencia directa: así el mapa marca los directos también
+  // en los reportes guardados, que no pasan `match`
+  const match = matchProp ?? analysis?.directMatch ?? null
   const location = analysis?.location ?? point
   const neighborhood = neighborhoods.data?.[0] ?? null
   const mainRef = useRef(null)
@@ -893,6 +1012,30 @@ function ZoneAnalysis({
     subcategory: analysis?.subcategory.code ?? subcategoryCode,
     match,
   })
+  // Locales de la tabla de competencia que tienen punto en el mapa (`osmId`): los directos de
+  // la tabla también se marcan directos en el mapa (la tabla puede saberlo por el tipo de
+  // Google aunque OSM no tenga la cocina cargada), así tabla y mapa no se contradicen
+  const competitionRows = reportData?.indicators?.competition?.data?.places
+  const tableDirectOsmIds = useMemo(
+    () =>
+      new Set(
+        (competitionRows ?? [])
+          .filter((row) => row.osmId != null && row.type === 'Directa')
+          .map((row) => String(row.osmId)),
+      ),
+    [competitionRows],
+  )
+  const nearbyList = nearbyPlaces.data?.places
+  const mapPlaces = useMemo(
+    () =>
+      (nearbyList ?? []).map((place) =>
+        !place.direct && tableDirectOsmIds.has(String(place.id)) ? { ...place, direct: true } : place,
+      ),
+    [nearbyList, tableDirectOsmIds],
+  )
+  // Ids de los puntos del mapa: la tabla ofrece "ver en el mapa" solo si el local está dibujado
+  const mapPlaceIds = useMemo(() => new Set(mapPlaces.map((place) => String(place.id))), [mapPlaces])
+
   // Avisos de alquiler con dirección exacta (nuestra base): capa "Alquileres" y su lista
   // Vienen en el reporte (solo en el análisis completo); en el básico no hay lista
   const rentPlaces = report.data?.indicators?.rent?.data?.places
@@ -905,6 +1048,9 @@ function ZoneAnalysis({
   const noPublic = indicators?.competition?.status === 'not_applicable'
   const totalRentals = indicators?.rent?.data?.totalInRadius ?? null
   const transitStops = indicators?.accessibility?.data?.places ?? []
+  // Lo que el básico no trae (el reporte de ejemplo no tiene nivel: no se bloquea nada)
+  const googleLocked = reportData?.entitlements?.googleRatings === false
+  const rentalsLocked = reportData?.entitlements?.rentalListings === false
 
   // El mapa sigue la lectura: cuando una tarjeta con capa propia pasa por la franja de
   // lectura (un poco arriba del centro de la pantalla), el mapa muestra su capa
@@ -935,6 +1081,15 @@ function ZoneAnalysis({
     if (isNarrowScreen()) setMapExpanded(true)
   }
 
+  // Desde la tabla de competencia: muestra el local en el mapa con su ficha abierta
+  const showPlaceOnMap = (osmId) => {
+    setMapLayer('places')
+    // El id tal como lo tiene el punto del mapa (la ficha lo busca por igualdad estricta)
+    setSelectedId(mapPlaces.find((place) => String(place.id) === String(osmId))?.id ?? osmId)
+    if (mapCollapsed) changeMapCollapsed(false)
+    if (isNarrowScreen()) setMapExpanded(true)
+  }
+
   // Desde la tabla de accesibilidad: muestra la parada en el mapa (en mobile, ampliado)
   const showStopOnMap = (stopId) => {
     setMapLayer('transit')
@@ -959,7 +1114,7 @@ function ZoneAnalysis({
     {
       id: 'places',
       label: 'Locales del rubro',
-      places: nearbyPlaces.data?.places ?? [],
+      places: mapPlaces,
       legend: match
         ? [
             { label: 'Competencia directa', tone: 'direct' },
@@ -967,9 +1122,14 @@ function ZoneAnalysis({
           ]
         : [{ label: 'Locales del rubro', tone: 'place' }],
       // El mapa y la tabla usan fuentes distintas: sin esta aclaración parece que se contradicen
-      note: match
-        ? 'Locales según OpenStreetMap. Se marcan como directos los que tienen cargada la cocina o la indican en el nombre; la tabla usa Google Places (que no se puede mostrar en este mapa) y puede tener más.'
-        : 'Locales según OpenStreetMap. La tabla de competencia usa Google Places, que no se puede mostrar en este mapa.',
+      // En el básico la tabla también es de OpenStreetMap: no hay contradicción que aclarar
+      note: googleLocked
+        ? match
+          ? 'Locales según OpenStreetMap. Se marcan como directos los que tienen cargada la cocina o la indican en el nombre.'
+          : 'Locales según OpenStreetMap.'
+        : match
+          ? 'Locales según OpenStreetMap. Se marcan como directos los que tienen cargada la cocina, la indican en el nombre o la tabla de competencia los marca como directos. La tabla también usa Google Places (que no se puede mostrar en este mapa) y puede tener más.'
+          : 'Locales según OpenStreetMap. La tabla de competencia usa Google Places, que no se puede mostrar en este mapa.',
     },
     {
       id: 'transit',
@@ -1005,8 +1165,10 @@ function ZoneAnalysis({
         listing,
       })),
       legend: [{ label: 'Local en alquiler con dirección publicada', tone: 'rent' }],
-      note:
-        totalRentals === null
+      // En el básico la capa queda vacía porque no trae avisos, no por falta de dirección
+      note: rentalsLocked
+        ? 'Los avisos de alquiler en el mapa son del análisis completo. En el básico ves la mediana y el precio por m² en la tarjeta de alquiler.'
+        : totalRentals === null
           ? 'Solo se ven los avisos con la dirección exacta.'
           : `Se ven ${formatNumber(listings.length)} de ${formatNumber(totalRentals)} avisos del radio: el resto no publica la dirección exacta.`,
     },
@@ -1038,7 +1200,7 @@ function ZoneAnalysis({
         {/* 1. La conclusión: resumen, datos clave y fortalezas y debilidades */}
         {reportReady && reportData && (
           <>
-            <TierBanner report={report} />
+            <TierBanner report={report} id={TIER_BANNER_ID} />
             <Verdict summary={reportData.summary} criteria={reportData.criteria} />
 
             <section className="zone-analysis-kpis" aria-label="Datos clave de la zona">
@@ -1091,7 +1253,13 @@ function ZoneAnalysis({
               ) : (
                 <>
                   <div id={SECTIONS.competition.id} className="zone-analysis-anchor" tabIndex={-1} data-map-layer="places">
-                    <CompetitionCard report={report} live={live} />
+                    <CompetitionCard
+                      report={report}
+                      live={live}
+                      mapPlaceIds={mapPlaceIds}
+                      selectedId={selectedId}
+                      onShowOnMap={showPlaceOnMap}
+                    />
                   </div>
                   <div id={SECTIONS.traffic.id} className="zone-analysis-anchor" tabIndex={-1} data-map-layer="places">
                     <TrafficCard report={report} />

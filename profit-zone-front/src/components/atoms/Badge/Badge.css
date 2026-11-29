@@ -39,3 +39,9 @@
   border: 1px dashed var(--color-border-strong);
   color: var(--color-text-secondary);
 }
+
+/* Criterio en desarrollo: tono de marca, para que no se lea como falta de datos */
+.badge--upcoming {
+  background-color: var(--color-primary-10);
+  color: var(--color-primary-dark);
+}

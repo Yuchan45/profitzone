@@ -25,7 +25,8 @@ const ACCENTS = {
  */
 function SampleReportCard({ report }) {
   const { analysis, criteria } = report
-  const rows = criteria.filter((criterion) => criterion.reading !== 'not_evaluated')
+  // Solo los criterios con lectura de la zona (sin "no evaluado" ni "próximamente")
+  const rows = criteria.filter((criterion) => !['not_evaluated', 'upcoming'].includes(criterion.reading))
 
   return (
     <Card className="gap-0 overflow-hidden rounded-2xl border-border py-0 shadow-lg shadow-navy/5">

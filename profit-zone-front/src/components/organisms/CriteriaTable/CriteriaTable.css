@@ -104,6 +104,12 @@
   color: var(--color-text-secondary);
 }
 
+/* Criterio próximamente: la "zona" dice qué va a medir, no es un dato */
+.criteria-table-grid tr[data-reading='upcoming'] .criteria-table-zone {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
 .criteria-table-grid .criteria-table-reading {
   padding-right: 0;
   text-align: right;

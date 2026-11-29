@@ -54,3 +54,8 @@
     display: none;
   }
 }
+
+/* Al llegar desde un aviso "solo en el completo", que no quede bajo el borde superior */
+.tier-banner[id] {
+  scroll-margin-top: var(--space-24);
+}

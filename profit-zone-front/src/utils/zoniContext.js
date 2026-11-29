@@ -1,4 +1,4 @@
-const READINGS = { strength: 'fortaleza', weakness: 'debilidad', alert: 'a tener en cuenta', neutral: 'neutral', not_evaluated: 'sin evaluar' }
+const READINGS = { strength: 'fortaleza', weakness: 'debilidad', alert: 'a tener en cuenta', neutral: 'neutral', not_evaluated: 'sin evaluar', upcoming: 'todavía no se calcula (próximamente)' }
 
 /**
  * Resume un reporte de zona en texto para que Zoni lo use al responder (el back lo recorta a 3000 caracteres).

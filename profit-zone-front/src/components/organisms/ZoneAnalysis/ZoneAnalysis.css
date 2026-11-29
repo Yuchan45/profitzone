@@ -184,6 +184,42 @@
   line-height: 1.45;
 }
 
+/* Dato que solo trae el análisis completo: aviso con candado y link al banner del nivel */
+.zone-analysis-locked {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-10);
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border: 1px dashed var(--color-primary);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-primary-10);
+  color: var(--color-text);
+  font-size: var(--text-13);
+  line-height: 1.45;
+}
+
+.zone-analysis-locked .icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-primary-dark);
+}
+
+.zone-analysis-locked strong {
+  font-weight: 600;
+}
+
+.zone-analysis-locked-link {
+  color: var(--color-primary-dark);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.zone-analysis-locked-cell {
+  display: inline-flex;
+  color: var(--color-text-tertiary);
+}
+
 /* Filtros de la tabla de competencia (Todos / Directos / Indirectos) */
 .zone-analysis-filters {
   display: flex;
@@ -313,6 +349,45 @@
 
 .zone-analysis-map-link:hover {
   text-decoration-color: currentColor;
+}
+
+/* Competencia: columna con el botón "ver en el mapa" */
+.zone-analysis-table .zone-analysis-col-map {
+  width: 40px;
+  text-align: center;
+}
+
+.zone-analysis-map-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  color: var(--color-navy-700);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.zone-analysis-map-btn:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-10);
+}
+
+/* Abre Google Maps: borde punteado para distinguirlo del pin que usa nuestro mapa */
+.zone-analysis-map-btn--external {
+  border-style: dashed;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.zone-analysis-map-missing {
+  color: var(--color-text-tertiary);
 }
 
 /* Aviso marcado en el mapa */
@@ -447,6 +522,11 @@
   .zone-analysis-expand-btn,
   .zone-analysis-map-link {
     min-height: 44px;
+  }
+
+  .zone-analysis-map-btn {
+    width: 44px;
+    height: 44px;
   }
 }
 

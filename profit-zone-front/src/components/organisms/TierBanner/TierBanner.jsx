@@ -13,8 +13,9 @@ import './TierBanner.css'
  * No muestra nada si el reporte no trae nivel (ej. el reporte de ejemplo).
  * - `report`: el resultado de useAnalysisReport. Al mejorar, lo vuelve a pedir (`report.retry`),
  *   y el nuevo reporte trae el saldo actualizado.
+ * - `id`: ancla opcional, para que otras partes del reporte lleven al banner.
  */
-function TierBanner({ report }) {
+function TierBanner({ report, id }) {
   const { user } = useAuth()
   const [upgrading, setUpgrading] = useState(false)
   const [error, setError] = useState(null)
@@ -24,7 +25,7 @@ function TierBanner({ report }) {
 
   if (data.tier === 'complete') {
     return (
-      <aside className="tier-banner tier-banner--complete">
+      <aside id={id} className="tier-banner tier-banner--complete">
         <span className="tier-banner-text">
           <Icon name="circle-check" size={18} />
           <Badge variant="strength">Análisis completo</Badge>
@@ -56,7 +57,7 @@ function TierBanner({ report }) {
   }
 
   return (
-    <aside className="tier-banner tier-banner--basic">
+    <aside id={id} className="tier-banner tier-banner--basic">
       <div className="tier-banner-body">
         <span className="tier-banner-text">
           <Icon name="zap" size={18} />
