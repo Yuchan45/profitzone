@@ -5,7 +5,8 @@ import { calculateMedian } from '../utils/stats.js'
 // devuelve una lectura. Los umbrales son una primera propuesta: están acá para
 // ajustarlos sin tocar la lógica.
 
-// Lecturas posibles: strength | alert | weakness | neutral | not_evaluated
+// Lecturas posibles: strength | alert | weakness | neutral | not_evaluated | upcoming
+// (upcoming: criterio que todavía no se calcula; el front lo muestra como "Próximamente")
 
 // Competencia directa dentro del radio
 const COMPETITION = {
@@ -55,16 +56,16 @@ const AUDIENCE = {
   minAlertCount: 500,
 }
 
-const NO_DATA = 'Sin datos para esta zona todavía'
 const NO_PUBLIC = 'No aplica sin atención al público'
 
 function criterion(code, label, yourBusiness, zone, reading, extra = {}) {
   return { code, label, yourBusiness, zone, reading, ...extra }
 }
 
-// Criterio cuyo dato todavía no tiene fuente (no es un error de carga)
-function noSourceCriterion(code, label, yourBusiness) {
-  return criterion(code, label, yourBusiness, NO_DATA, 'not_evaluated', { noSource: true })
+// Criterio que todavía no se calcula (feature en desarrollo): no es un error ni falta de
+// datos de la zona, así que no cuenta en el veredicto ni en el resumen. `zone` dice qué va a medir.
+function upcomingCriterion(code, label, yourBusiness, zone) {
+  return criterion(code, label, yourBusiness, zone, 'upcoming')
 }
 
 // El usuario respondió "no sé" o no definió el dato: no es una falla de la fuente
@@ -350,9 +351,14 @@ export function accessibilityCriterion({ answerCode, answerLabel, accessibility,
   return criterion('accessibility', label, yourBusiness, zone, reading)
 }
 
-/** Lugares de interés según el público (ej. institutos educativos): sin fuente todavía. */
+/** Lugares que atraen a tu público (escuelas, universidades, oficinas…): próximamente (PZ-50). */
 export function placesForAudienceCriterion({ answerLabel }) {
-  return noSourceCriterion('places_for_audience', 'Según tu público', answerLabel('target_age'))
+  return upcomingCriterion(
+    'places_for_audience',
+    'Según tu público',
+    answerLabel('target_age'),
+    'Lugares cercanos que atraen a tu público, como escuelas, universidades u oficinas',
+  )
 }
 
 export const CRITERIA = [
@@ -412,9 +418,8 @@ export function buildSummary(criteria) {
     .map((c) => SUMMARY_PHRASES[c.code][READING_PHRASE[c.reading]])
   const schedule = criteria.find((c) => c.code === 'schedule' && c.estimated)
   const notApplicable = criteria.filter((c) => c.notApplicable).length
-  const noSource = criteria.filter((c) => c.noSource).length
   const failed = criteria.filter(
-    (c) => c.reading === 'not_evaluated' && !c.notApplicable && !c.noSource && !c.undefinedAnswer,
+    (c) => c.reading === 'not_evaluated' && !c.notApplicable && !c.undefinedAnswer,
   ).length
 
   const sentences = []
@@ -436,13 +441,6 @@ export function buildSummary(criteria) {
       failed === 1
         ? 'Un criterio no se pudo evaluar porque su dato no está disponible para este punto.'
         : `${failed} criterios no se pudieron evaluar porque sus datos no están disponibles para este punto.`,
-    )
-  }
-  if (noSource > 0) {
-    sentences.push(
-      noSource === 1
-        ? 'Un criterio todavía no tiene fuente de datos.'
-        : `${noSource} criterios todavía no tienen fuente de datos.`,
     )
   }
   return sentences.join(' ')

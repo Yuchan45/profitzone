@@ -18,7 +18,7 @@
     },
     "createdAt": "2026-10-26T22:26:08.553Z"
   },
-  "summary": "La zona muestra buena presencia de tu público, mucha gente viviendo cerca para el cliente de paso y buena accesibilidad. Como puntos a considerar, hay un alquiler por encima de tu presupuesto y competencia directa alta. Tu franja coincide con el horario de más actividad típica del rubro (estimado). Un criterio todavía no tiene fuente de datos.",
+  "summary": "La zona muestra buena presencia de tu público, mucha gente viviendo cerca para el cliente de paso y buena accesibilidad. Como puntos a considerar, hay un alquiler por encima de tu presupuesto y competencia directa alta. Tu franja coincide con el horario de más actividad típica del rubro (estimado).",
   "criteria": [
     {
       "code": "cost",
@@ -67,9 +67,8 @@
       "code": "places_for_audience",
       "label": "Según tu público",
       "yourBusiness": "Jóvenes (15–34) y Adultos (35–59)",
-      "zone": "Sin datos para esta zona todavía",
-      "reading": "not_evaluated",
-      "noSource": true
+      "zone": "Lugares cercanos que atraen a tu público, como escuelas, universidades u oficinas",
+      "reading": "upcoming"
     }
   ],
   "indicators": {

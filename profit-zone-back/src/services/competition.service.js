@@ -281,6 +281,8 @@ export async function getCompetitionAnalysis({
       distanceText: formatDistance(distanceMeters),
       type: isDirect ? 'Directa' : 'Indirecta',
       location: p.location,
+      // Su punto en el mapa (OpenStreetMap), si está: los de Google no se pueden dibujar
+      osmId: matchedOsm?.id ?? null,
       source: 'google',
       strength: strengthScore(p, zoneAverage),
     }
@@ -301,6 +303,7 @@ export async function getCompetitionAnalysis({
             distanceText: formatDistance(distanceMeters),
             type: 'Directa',
             location: { lat: place.lat, lng: place.lng },
+            osmId: place.id,
             source: 'osm',
             strength: null,
           }
@@ -333,7 +336,8 @@ export async function getCompetitionAnalysis({
     listMode: byCuisine ? 'cuisine' : 'general',
     cuisineLabel: criteria?.label ?? null,
     callout,
-    source: 'Google Places',
+    // El básico no consulta Google: la tabla sale solo de OpenStreetMap
+    source: useGoogle ? 'Google Places' : 'OpenStreetMap',
     queryDate: new Date().toISOString(),
     isExact: Boolean(hasOsmData),
     places,

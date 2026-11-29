@@ -178,6 +178,9 @@ export async function buildAnalysisReport(id, userId, { tier = 'complete' } = {}
   const { answerCode, answerCodes, answerOption, answerLabel } = buildAnswerReaders(analysis.answers, survey)
   const trafficWindow = resolveTrafficWindow(answerCode)
   const noPublic = answerCode('service_mode') === 'no_public'
+  // Criterio de competencia directa (ej. "cuisine_type:asian"): lo usan la competencia, las
+  // referencias de Palermo y el mapa del front (que lo recibe en `analysis.directMatch`)
+  const directMatch = resolveDirectMatch(survey, analysis.answers)
 
   const { lat, lng, radius } = analysis.location
   const point = { lat, lng, radiusInMeters: radius }
@@ -193,7 +196,7 @@ export async function buildAnalysisReport(id, userId, { tier = 'complete' } = {}
             ...point,
             categoryCode: analysis.category.code,
             subcategory,
-            match: resolveDirectMatch(survey, analysis.answers),
+            match: directMatch,
             // El básico usa solo OpenStreetMap: la consulta a Google (con ratings) es del completo
             useGoogle: googleRatings,
           }),
@@ -230,7 +233,7 @@ export async function buildAnalysisReport(id, userId, { tier = 'complete' } = {}
     ...point,
     categoryCode: analysis.category.code,
     subcategoryCode: subcategory,
-    match: resolveDirectMatch(survey, analysis.answers),
+    match: directMatch,
     density: density.status === 'ok' && density.data.inCoverage ? density.data.densidadHabKm2 : null,
   }).catch((error) => {
     console.warn(`[ProfitZone] No se pudieron calcular las referencias de Palermo: ${error.message}`)
@@ -246,6 +249,7 @@ export async function buildAnalysisReport(id, userId, { tier = 'complete' } = {}
       subcategory: analysis.subcategory,
       location: analysis.location,
       createdAt: analysis.createdAt,
+      directMatch,
     },
     summary: buildSummary(criteria),
     criteria,
